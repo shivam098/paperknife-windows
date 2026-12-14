@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
         RefreshState();
         Select(null);
         RebuildPageList();
+        ForgetRuns();
         await RenderPageAsync();
         var signed = _state.SignatureCount > 0;
         ShowMessage(
@@ -229,6 +230,7 @@ public sealed partial class MainWindow : Window
         }
 
         RebuildPageList();
+        ForgetRuns();
         Select(reselected);
         Banner.IsOpen = false;
         await RenderPageAsync();
@@ -298,6 +300,7 @@ public sealed partial class MainWindow : Window
         ShowResult(result);
         _pageIndex = Math.Min(_pageIndex, _state.PageCount - 1);
         RebuildPageList();
+        ForgetRuns();
         await RenderPageAsync();
     }
 
@@ -346,6 +349,7 @@ public sealed partial class MainWindow : Window
         ShowResult(result);
         if (result.Status == EditStatus.Applied)
         {
+            ForgetRuns();
             Select(result.TextRun);
             await RenderPageAsync();
         }
@@ -651,6 +655,18 @@ public sealed partial class MainWindow : Window
 
         SyncRunListSelection();
         _suppressRunSelection = false;
+    }
+
+    /// <summary>
+    /// Empties the list of the page's text when the document changes, until the page is drawn
+    /// again. The list's runs were read before the change, and their object indexes may name other
+    /// text now (text in a form XObject is numbered anew once an edit moves it onto the page), so
+    /// picking one could edit a line the user didn't choose.
+    /// </summary>
+    private void ForgetRuns()
+    {
+        _runs = [];
+        RebuildRunList();
     }
 
     private void SyncRunListSelection()
