@@ -221,7 +221,17 @@ public sealed partial class MainWindow : Window
 
             // Object indexes can change across the history, so keep the selection by where the text
             // stands. Editing stays off until it's found: until then the selection's index may name other text.
-            reselected = selected is { } run ? await Task.Run(() => session.FindTextRun(page, run)) : null;
+            if (selected is { } run)
+            {
+                try
+                {
+                    reselected = await Task.Run(() => session.FindTextRun(page, run));
+                }
+                catch (Exception ex) when (ex is PdfException or ObjectDisposedException or OutOfMemoryException)
+                {
+                    // The selected text can't be found again: drop the selection rather than keep its old index.
+                }
+            }
         }
         finally
         {
