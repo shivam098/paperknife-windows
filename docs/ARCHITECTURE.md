@@ -173,7 +173,8 @@ where it was moved.
 A *run* is the unit of text PaperKnife selects and edits: usually a line, or a table cell. Many
 PDFs draw a line with one text object, but some draw every word or every character as an object
 of its own; PDFs that wkhtmltopdf makes from web pages, for example, position each glyph
-separately. `TextLayout` groups a page's top-level text objects into runs.
+separately. `TextLayout` groups the text objects a page draws into runs: the page's own, and
+those in the form XObjects it draws (see [Text in form XObjects](#text-in-form-xobjects)).
 
 ### Grouping text objects into runs
 
@@ -199,7 +200,8 @@ text extraction need care:
   reports line breaks between characters on one line. Grouping ignores reported line breaks and
   relies on the geometry.
 
-Text nested inside form XObjects isn't editable yet, and it separates the text around it.
+Objects in different form XObjects, or in a form and on the page itself, never join one run: an
+edit changes one content stream.
 
 ### Editing a run
 
@@ -236,6 +238,46 @@ objects for `ustom` and moves `er` to the left.
   the rest of the line by a guess.
 - Only the run moves. Text beyond it, such as the next table cell, stays where it is; if longer
   text now overlaps it, the edit succeeds with a warning.
+
+### Text in form XObjects
+
+A form XObject is a block of content that a page draws as a whole, the way it draws an image; one
+form can be drawn several times, and by several pages. Some programs put a whole page in one, as
+PDFium can when it writes pages into a new PDF (`FPDF_ImportNPagesToOne`). Such a page draws
+nothing but the form, so all its text is in the form.
+
+`TextLayout` reads the text in the forms a page draws too, forms inside forms included, and
+places it on the page. PDFium reports an object in a form in the form's space, with the form's
+`/Matrix` applied, so its matrix and bounds are mapped by the matrices the forms it is in are
+drawn with, the nearest first. The page's own objects keep their indexes; the objects in its
+forms are numbered after them, in the order the page draws the forms and PDFium reads the
+forms' objects, every object counted, and a form inside a form followed by its own objects.
+
+To edit text in a form, `Editing/FormUnwrap.cs` first moves the content of that form, as this
+page draws it, onto the page, and the run is then edited like the page's own text:
+
+1. The operation that draws the form (`/Name Do`) becomes the form's content, drawn as PDFium
+   draws a form: in a graphics state of its own (`q … Q`), in the form's matrix (`cm`), clipped
+   to its bounding box (`W n`), with one more `Q` for each graphics state the form leaves saved.
+2. The form's resources join the page's. Where the page uses a name for something else, the
+   form's resource gets a new name (`/F1` becomes `/F1_1`), and the form's content is changed to
+   match.
+3. The page gets the new content stream and its own copy of the resources, appended to the file
+   as an incremental update. The form itself, and the other pages that draw it, stay as they
+   were.
+4. The page must look exactly the same, pixel for pixel, and read the same: every text object,
+   with the same text, font, rendering mode and matrix, in its new place. A form inside a form
+   is moved onto the page one level at a time, each checked.
+5. The edit then runs as usual. Moving the form and editing the text are one step: undo goes
+   back to the file as it was, and a refused edit leaves it as it was.
+
+PaperKnife refuses to move a form, and so to edit its text, when on the page the content could
+mean something the check can't see: a transparency group (`/Group`, composited as a whole),
+optional content (`/OC`, a layer that can be hidden), accessibility tags (`/StructParents` or
+`/StructParent`, which would lose their place in the structure tree), a reference to another
+file (`/Ref`), content that restores a graphics state it didn't save or leaves a text object or
+marked content open, or an inline image that might name a color space the move renames. It also
+refuses in encrypted PDFs, which PaperKnife's own reader can't decrypt yet.
 
 ## Editing the content stream
 
@@ -421,8 +463,8 @@ Saving keeps a protected document's encryption and restrictions.
   annotations, and are shown through a `WriteableBitmap` scaled for the monitor's DPI.
 - Clicks map to page coordinates with `FPDF_DeviceToPage`. Among the text runs under the pointer,
   visible text wins over invisible OCR text, then the smallest run, then the topmost.
-- A text run is a line or table cell drawn by one or more top-level text objects; see
-  [Text runs](#text-runs).
+- A text run is a line or table cell drawn by one or more text objects, of the page itself or of
+  one form XObject it draws; see [Text runs](#text-runs).
 
 ## Security
 
@@ -473,6 +515,12 @@ low-privilege process is on the roadmap.
 - Memory tests, which run on their own, page through documents whose fonts have large character
   maps: shared by every page's font, one copy must stay in memory; one per page, only those of
   the last pages viewed.
+- Text in form XObjects is tested where a page draws it moved and scaled, in forms inside forms,
+  in a form two pages draw, in a form whose resource names the page uses for other resources,
+  in a form that leaves graphics states saved, and with PDFium's page rewrite, followed by undo
+  and redo; editing the page's own text must leave its forms alone. Forms PaperKnife can't move
+  onto the page (transparency groups, optional content, accessibility tags, unbalanced content,
+  encrypted files) must be refused, leaving the document unchanged.
 - The [conformance corpus](../conformance/README.md) (`conformance/`) stores, for every test
   whose scenario is a document session, the document, the steps and what this app observes:
   each result and message, the undo state, whether the file was appended to or restored, and
@@ -491,6 +539,7 @@ low-privilege process is on the roadmap.
 | PDFium rather than MuPDF | Permissive license compatible with Apache-2.0 and app stores; mature rendering. |
 | PaperKnife's own PDF reader and incremental writer for text edits, rather than a PDF library | An edit changes only the affected text operations and appends an update, so every other byte of the file survives. A reader that refuses anything uncertain stays small and predictable, and PDFium's page rewrite remains for the files it refuses. |
 | New letters in TeX fonts from a complete copy of the identical font, used only by the edited text, rather than replacing the PDF's font or substituting a similar one | The new letters are the same design as the rest of the text, and as the PDF's own font is never changed, nothing else in the document can change, whatever the font contains. Other fonts still need a fallback with the user's consent (roadmap M2). |
+| Text in a form XObject is edited by first moving the form's content onto the page, rather than by editing the form | A form can be drawn several times and by several pages, and editing it would change all of them. Moved onto one page, the text is the page's own, so the same edit and checks apply, and the move itself is checked to leave the page exactly as it looked. |
 | Whole-document snapshots for undo | Exact undo with simple code. Large documents pay in memory and time; incremental history is planned. |
 | Unpackaged, self-contained app with an Inno Setup installer | Nothing else to install (.NET and the Windows App SDK runtime are included), installs per user without administrator rights, and one installer serves x64 and Arm64. An MSIX package for the Microsoft Store can come later. |
 | The `Microsoft.WindowsAppSDK.WinUI` component rather than the `Microsoft.WindowsAppSDK` meta-package | The meta-package also ships AI and machine-learning runtimes (about 40 MB per architecture) that PaperKnife doesn't use. |

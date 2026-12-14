@@ -44,6 +44,10 @@ Nothing else needs to be installed.
   made from web pages, draw every character or word separately. PaperKnife still selects the
   whole line or table cell, rewrites only the characters you changed, and moves the rest of the
   line to fit.
+- **Text inside blocks of content.** Some PDFs draw a whole page, or part of it, as one block
+  (a form XObject). PaperKnife selects and edits the text inside: it first moves the block onto
+  the page, after checking that the page still looks and reads exactly the same, and undo takes
+  both steps back at once.
 - **Only your text changes.** PaperKnife changes just the drawing instructions of the text you
   edit and adds the change to the end of the file, so everything else on the page stays exactly
   as it was: letter spacing, print colors, small images, gradients, and fonts stored as drawings
@@ -79,6 +83,8 @@ PaperKnife would rather say no than damage your document. Today it can't:
   yet change their drawing instructions directly, so its PDF engine rewrites the whole page
   instead, and refuses when the page has gradients, letter spacing, print (CMYK) colors, small
   embedded images or fonts stored as drawings (see [why](docs/ARCHITECTURE.md#why-every-edit-is-verified));
+- edit text inside a block of content (a form XObject) in an encrypted PDF, or when the block
+  uses transparency, layers or accessibility tags (see [why](docs/ARCHITECTURE.md#text-in-form-xobjects));
 - edit scanned pages (they contain pictures of text, not text).
 
 All of these are on the [roadmap](docs/ROADMAP.md).

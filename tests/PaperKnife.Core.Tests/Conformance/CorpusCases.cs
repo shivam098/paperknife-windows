@@ -21,6 +21,7 @@ internal static partial class CorpusCases
         .. ContentCases,
         .. PdfiumCases,
         .. TexCases,
+        .. FormCases,
     ];
 
     private static ReplaceTextStep Replace(string run, string text, int page = 0, bool contentEditing = true) => new(page, run, text, contentEditing);

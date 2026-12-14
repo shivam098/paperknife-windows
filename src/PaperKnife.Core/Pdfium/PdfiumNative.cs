@@ -109,6 +109,10 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)] public static partial void FPDFPageObj_Destroy(nint pageObject);
     [LibraryImport(Library)] public static partial int FPDFPage_CountObjects(nint page);
     [LibraryImport(Library)] public static partial nint FPDFPage_GetObject(nint page, int index);
+    [LibraryImport(Library)] public static partial int FPDFFormObj_CountObjects(nint formObject);
+
+    // The index is a C unsigned long: 32 bits on Windows, 64 on macOS, Linux and Android.
+    [LibraryImport(Library)] public static partial nint FPDFFormObj_GetObject(nint formObject, uint index);
     [LibraryImport(Library)] public static partial int FPDFPage_GenerateContent(nint page);
     [LibraryImport(Library)] public static partial int FPDFPageObj_GetType(nint pageObject);
     [LibraryImport(Library)] public static partial int FPDFPageObj_SetIsActive(nint pageObject, int active);

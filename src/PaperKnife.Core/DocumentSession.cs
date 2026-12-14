@@ -209,7 +209,8 @@ public sealed class DocumentSession : IDisposable
     /// <remarks>
     /// When PaperKnife can read the page's content with certainty, only the text-showing operations
     /// involved change, in the content stream itself (see <see cref="ContentTextEdit"/>); otherwise
-    /// PDFium regenerates the page.
+    /// PDFium regenerates the page. Text in a form XObject is first moved onto the page, with the
+    /// rest of the form's content (see <see cref="FormUnwrap"/>).
     /// </remarks>
     public EditResult ReplaceText(int pageIndex, int objectIndex, string newText)
     {
@@ -243,82 +244,258 @@ public sealed class DocumentSession : IDisposable
                 return EditResult.Rejected(EditRejection.EditingRestricted, "The author of this PDF restricted editing.");
             }
 
-            var edit = deletes
-                ? TextRunEdit.DeleteAll(layout.Pieces.Count)
-                : TextRunEdit.Plan([.. layout.Pieces.Select(p => p.Text)], layout.Separators, text);
-            var pageCount = _document.PageCount;
-            var countsBefore = page.CountObjects();
-            var (width, height) = EditVerifier.CheckSize(page.Width, page.Height);
+            return layout.Pieces[0].IsTopLevel
+                ? ReplaceRun(pageIndex, page, pagePieces, layout, text)
+                : ReplaceTextInForm(pageIndex, layout.Pieces[0].Path, [.. layout.Pieces.Select(p => p.Path)], text);
+        }
+    }
 
-            PdfSnapshot? candidate = null;
-            RunChange? change = null;
-            string? addedFont = null;
-            string? glyphsToCheck = null;
-            string? copyFont = null;
-            if (GetContentPage(pageIndex) is { } content)
-            {
-                ContentEditResult prepared;
-                try
-                {
-                    prepared = ContentTextEdit.Prepare(content, pagePieces, layout, edit);
-                }
-                catch (Exception ex) when (IsReadFailure(ex))
-                {
-                    prepared = new ContentEditResult(ContentEditOutcome.NotApplicable, ex.Message);
-                }
+    /// <summary>Replaces the text of a run the page draws itself (see <see cref="ReplaceText"/>).</summary>
+    private EditResult ReplaceRun(int pageIndex, PdfPage page, IReadOnlyList<TextPiece> pagePieces, TextRunLayout layout, string text)
+    {
+        var deletes = text.Length == 0;
+        var edit = deletes
+            ? TextRunEdit.DeleteAll(layout.Pieces.Count)
+            : TextRunEdit.Plan([.. layout.Pieces.Select(p => p.Text)], layout.Separators, text);
+        var pageCount = _document.PageCount;
+        var countsBefore = page.CountObjects();
+        var (width, height) = EditVerifier.CheckSize(page.Width, page.Height);
 
-                if (prepared.Outcome == ContentEditOutcome.Rejected)
-                {
-                    return prepared.Rejection!;
-                }
-
-                if (prepared.Outcome == ContentEditOutcome.Ready)
-                {
-                    candidate = PdfSnapshot.FromBytes(prepared.Candidate);
-                    change = prepared.Change!;
-                    addedFont = prepared.AddedFont;
-                    glyphsToCheck = prepared.GlyphsToCheck;
-                    copyFont = prepared.CopyFont;
-                }
-            }
-
-            if (candidate is null)
-            {
-                var failure = RewriteWithPdfium(pageIndex, page, pagePieces, layout, edit, width, height, out candidate, out change);
-                if (failure is not null)
-                {
-                    return failure;
-                }
-            }
-
-            var before = RenderWithoutObjects(_current, pageIndex, change!.HiddenBefore, width, height);
-            PdfDocument? verified = PdfDocument.Load(candidate!, _password);
+        PdfSnapshot? candidate = null;
+        RunChange? change = null;
+        string? addedFont = null;
+        string? glyphsToCheck = null;
+        string? copyFont = null;
+        if (GetContentPage(pageIndex) is { } content)
+        {
+            ContentEditResult prepared;
             try
             {
-                var problem = VerifyTextEdit(verified, candidate!, pageCount, change, countsBefore, before, pagePieces, glyphsToCheck, copyFont, out var edited, out var warnings);
+                // The content stream draws the page's own text objects; text inside form XObjects is drawn elsewhere.
+                prepared = ContentTextEdit.Prepare(content, [.. pagePieces.Where(p => p.IsTopLevel)], layout, edit);
+            }
+            catch (Exception ex) when (IsReadFailure(ex))
+            {
+                prepared = new ContentEditResult(ContentEditOutcome.NotApplicable, ex.Message);
+            }
+
+            if (prepared.Outcome == ContentEditOutcome.Rejected)
+            {
+                return prepared.Rejection!;
+            }
+
+            if (prepared.Outcome == ContentEditOutcome.Ready)
+            {
+                candidate = PdfSnapshot.FromBytes(prepared.Candidate);
+                change = prepared.Change!;
+                addedFont = prepared.AddedFont;
+                glyphsToCheck = prepared.GlyphsToCheck;
+                copyFont = prepared.CopyFont;
+            }
+        }
+
+        if (candidate is null)
+        {
+            var failure = RewriteWithPdfium(pageIndex, page, pagePieces, layout, edit, width, height, out candidate, out change);
+            if (failure is not null)
+            {
+                return failure;
+            }
+        }
+
+        var before = RenderWithoutObjects(_current, pageIndex, change!.HiddenBefore, width, height);
+        PdfDocument? verified = PdfDocument.Load(candidate!, _password);
+        try
+        {
+            var problem = VerifyTextEdit(verified, candidate!, pageCount, change, countsBefore, before, pagePieces, glyphsToCheck, copyFont, out var edited, out var warnings);
+            if (problem is not null)
+            {
+                return EditResult.Rejected(EditRejection.CollateralChange, problem);
+            }
+
+            Commit(candidate!, verified);
+            verified = null;
+            var message = deletes
+                ? "Text deleted. Verified: nothing else on this page changed."
+                : change.MovedRest
+                ? "Text updated, and the rest of the line moved to fit. Verified: nothing else on this page changed."
+                : "Text updated. Verified: nothing else on this page changed.";
+            List<string> details = addedFont is null
+                ? []
+                : [$"This PDF contained only the letters it used from the font “{addedFont}”, so PaperKnife added a complete copy of that font from its own fonts for the new text. The rest of the document still uses the PDF's own font."];
+            return EditResult.Applied(message, warnings, edited, details);
+        }
+        finally
+        {
+            verified?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Replaces the text of a run inside a form XObject. The forms on the way down to it are moved
+    /// onto the page first, one at a time (see <see cref="FormUnwrap"/>), each checked to leave the
+    /// page looking and reading exactly the same; the run is then edited as the page's own text. It
+    /// is one step in the history: undo goes back to the document as it was, and a refused edit
+    /// leaves it as it was.
+    /// </summary>
+    /// <param name="path">The path of the run's first object (see <see cref="TextPiece.Path"/>).</param>
+    /// <param name="runPaths">The paths of all the run's objects.</param>
+    private EditResult ReplaceTextInForm(int pageIndex, int[] path, IReadOnlyList<int[]> runPaths, string text)
+    {
+        var original = _current;
+        var version = Version;
+        var staged = false;
+        try
+        {
+            while (path.Length > 1)
+            {
+                var formIndex = path[0];
+                var problem = UnwrapForm(pageIndex, formIndex, out var objectCount);
                 if (problem is not null)
                 {
-                    return EditResult.Rejected(EditRejection.CollateralChange, problem);
+                    return EditResult.Rejected(EditRejection.PageNotEditable, problem);
                 }
 
-                Commit(candidate!, verified);
-                verified = null;
-                var message = deletes
-                    ? "Text deleted. Verified: nothing else on this page changed."
-                    : change.MovedRest
-                    ? "Text updated, and the rest of the line moved to fit. Verified: nothing else on this page changed."
-                    : "Text updated. Verified: nothing else on this page changed.";
-                List<string> details = addedFont is null
-                    ? []
-                    : [$"This PDF contained only the letters it used from the font “{addedFont}”, so PaperKnife added a complete copy of that font from its own fonts for the new text. The rest of the document still uses the PDF's own font."];
-                return EditResult.Applied(message, warnings, edited, details);
+                staged = true;
+                path = MovedPath(path, formIndex, objectCount);
+                runPaths = [.. runPaths.Select(p => MovedPath(p, formIndex, objectCount))];
             }
-            finally
+
+            // The run must now be the page's own text, made of the same objects as before.
+            var page = _document.GetPage(pageIndex);
+            var (pagePieces, runs) = page.GetTextLayout();
+            var layout = runs.FirstOrDefault(r => r.Contains(path[0]));
+            if (layout is null || layout.Pieces.Count != runPaths.Count
+                || !layout.Pieces.Zip(runPaths).All(pair => pair.First.Path.AsSpan().SequenceEqual(pair.Second)))
             {
-                verified?.Dispose();
+                return EditResult.Rejected(EditRejection.PageNotEditable, FormUnwrap.ChangedMessage);
+            }
+
+            var result = ReplaceRun(pageIndex, page, pagePieces, layout, text);
+            if (result.Status != EditStatus.Applied)
+            {
+                return result;
+            }
+
+            // The edit committed on top of the page with its forms moved onto it; undo goes back to the original.
+            _undo.Last!.Value = original;
+            staged = false;
+            return EditResult.Applied(result.Message, result.Warnings, result.TextRun, [FormUnwrap.MovedDetail, .. result.Details]);
+        }
+        finally
+        {
+            if (staged)
+            {
+                Replace(original, PdfDocument.Load(original, _password));
+                Version = version;
             }
         }
     }
+
+    /// <summary>
+    /// Moves the content of the form XObject at <paramref name="formIndex"/> onto the page, without
+    /// recording it in the history, once it is verified. Returns why it can't, or null.
+    /// </summary>
+    /// <param name="objectCount">How many objects the form contained.</param>
+    private string? UnwrapForm(int pageIndex, int formIndex, out int objectCount)
+    {
+        var page = _document.GetPage(pageIndex);
+        objectCount = page.CountFormObjects(formIndex);
+        var types = page.GetObjectTypes();
+        FormUnwrapResult unwrapped;
+        try
+        {
+            if (PdfFile.TryOpen(_current.Memory, out _) is not { } file)
+            {
+                return FormUnwrap.UnreadableMessage;
+            }
+
+            if (file.IsEncrypted)
+            {
+                return FormUnwrap.EncryptedMessage;
+            }
+
+            if (objectCount < 0 || file.GetPages() is not { } pages || pages.Count != _document.PageCount)
+            {
+                return FormUnwrap.UnreadableMessage;
+            }
+
+            unwrapped = FormUnwrap.Unwrap(file, pages[pageIndex], types, formIndex);
+        }
+        catch (Exception ex) when (IsReadFailure(ex))
+        {
+            return FormUnwrap.UnreadableMessage;
+        }
+
+        if (unwrapped.Candidate is null)
+        {
+            return unwrapped.Problem;
+        }
+
+        var candidate = PdfSnapshot.FromBytes(unwrapped.Candidate);
+        var (width, height) = EditVerifier.CheckSize(page.Width, page.Height);
+        var before = page.Render(width, height);
+        var (piecesBefore, _) = page.GetTextLayout();
+        PdfDocument? verified = PdfDocument.Load(candidate, _password);
+        try
+        {
+            if (!LooksAndReadsTheSame(verified, _document.PageCount, pageIndex, formIndex, objectCount, types.Count, piecesBefore, before))
+            {
+                return FormUnwrap.ChangedMessage;
+            }
+
+            Replace(candidate, verified);
+            verified = null;
+            return null;
+        }
+        finally
+        {
+            verified?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Whether a page with a form XObject moved onto it draws the same pixels, and has every text
+    /// object it had, with the same text and placement: the form's objects in its place, and the
+    /// objects after it further along by the number of objects the form had, less one.
+    /// </summary>
+    private static bool LooksAndReadsTheSame(
+        PdfDocument verified, int pageCount, int pageIndex, int formIndex, int objectCount, int countBefore, IReadOnlyList<TextPiece> piecesBefore, RenderedBitmap before)
+    {
+        if (verified.PageCount != pageCount)
+        {
+            return false;
+        }
+
+        var page = verified.GetPage(pageIndex);
+        var (piecesAfter, _) = page.GetTextLayout();
+        if (page.GetObjectTypes().Count != countBefore - 1 + objectCount || piecesAfter.Count != piecesBefore.Count)
+        {
+            return false;
+        }
+
+        var byPath = piecesAfter.ToDictionary(p => string.Join('/', p.Path));
+        foreach (var piece in piecesBefore)
+        {
+            if (!byPath.TryGetValue(string.Join('/', MovedPath(piece.Path, formIndex, objectCount)), out var moved)
+                || moved.HasCharacters != piece.HasCharacters || !TextEquivalence.AreEquivalent(moved.Text, piece.Text)
+                || moved.FontName != piece.FontName || moved.RenderMode != piece.RenderMode || !SameMatrix(moved, piece))
+            {
+                return false;
+            }
+        }
+
+        return EditVerifier.CountChangedPixels(before, page.Render(before.Width, before.Height)) == 0;
+    }
+
+    /// <summary>
+    /// Where an object is after the content of the form XObject at <paramref name="formIndex"/>,
+    /// which held <paramref name="objectCount"/> objects, is moved onto the page in its place.
+    /// </summary>
+    private static int[] MovedPath(int[] path, int formIndex, int objectCount) =>
+        path[0] < formIndex ? path
+        : path[0] > formIndex ? [path[0] + objectCount - 1, .. path[1..]]
+        : [formIndex + path[1], .. path[2..]];
 
     /// <summary>
     /// Makes an edit by having PDFium regenerate the page's content, for pages PaperKnife can't
@@ -850,21 +1027,25 @@ public sealed class DocumentSession : IDisposable
     /// Whether a text object is placed and spaced as it was: the same matrix, and the same bounds,
     /// which also change with letter and word spacing, as PDFium's page rewrite may drop them.
     /// </summary>
-    private static bool SameGeometry(TextPiece kept, TextPiece piece)
+    private static bool SameGeometry(TextPiece kept, TextPiece piece) =>
+        SameMatrix(kept, piece)
+        && (kept.Bounds, piece.Bounds) switch
+        {
+            (null, null) => true,
+            ({ } a, { } b) => Math.Abs(a.Left - b.Left) <= 0.01 && Math.Abs(a.Bottom - b.Bottom) <= 0.01
+                && Math.Abs(a.Right - b.Right) <= 0.01 && Math.Abs(a.Top - b.Top) <= 0.01,
+            _ => false,
+        };
+
+    /// <summary>Whether a text object has the same matrix: the same origin, size and orientation.</summary>
+    private static bool SameMatrix(TextPiece kept, TextPiece piece)
     {
         var m = piece.Matrix;
         var tolerance = (Math.Max(Math.Max(Math.Abs(m.A), Math.Abs(m.B)), Math.Max(Math.Abs(m.C), Math.Abs(m.D))) * 1e-4) + 1e-6;
         return kept.HasMatrix == piece.HasMatrix
             && Math.Abs(kept.Matrix.E - m.E) <= 0.01 && Math.Abs(kept.Matrix.F - m.F) <= 0.01
             && Math.Abs(kept.Matrix.A - m.A) <= tolerance && Math.Abs(kept.Matrix.B - m.B) <= tolerance
-            && Math.Abs(kept.Matrix.C - m.C) <= tolerance && Math.Abs(kept.Matrix.D - m.D) <= tolerance
-            && (kept.Bounds, piece.Bounds) switch
-            {
-                (null, null) => true,
-                ({ } a, { } b) => Math.Abs(a.Left - b.Left) <= 0.01 && Math.Abs(a.Bottom - b.Bottom) <= 0.01
-                    && Math.Abs(a.Right - b.Right) <= 0.01 && Math.Abs(a.Top - b.Top) <= 0.01,
-                _ => false,
-            };
+            && Math.Abs(kept.Matrix.C - m.C) <= tolerance && Math.Abs(kept.Matrix.D - m.D) <= tolerance;
     }
 
     /// <summary>

@@ -1,0 +1,14 @@
+q BT 36 806.4 Td ET Q q 1 0 0 1 0 0 cm 
+q 0 0 m 400 0 l 400 792 l 0 792 l h W n
+BT
+/F1 24 Tf
+1 0 0 1 72 700 Tm <48656C6C6F2050617065724B6E696665> Tj
+ET
+
+BT /F1 12 Tf 72 660 Td (This line must not move) Tj ET
+0.86 0.16 0.16 rg 72 500 200 100 re f
+0.86 0.16 0.16 rg 300 300 200 100 re f
+
+Q
+ Q
+   

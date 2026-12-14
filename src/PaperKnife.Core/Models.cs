@@ -23,11 +23,16 @@ public sealed class RenderedBitmap
 }
 
 /// <summary>
-/// A piece of text as PaperKnife edits it: one or more consecutive top-level text objects that sit
-/// next to each other on one baseline and look the same, usually a line or a table cell. Most
-/// PDFs draw such text with one object, but some draw every character or word separately.
+/// A piece of text as PaperKnife edits it: one or more consecutive text objects that sit next to
+/// each other on one baseline and look the same, usually a line or a table cell. Most PDFs draw
+/// such text with one object, but some draw every character or word separately. The objects are
+/// the page's own, or all in one form XObject the page draws.
 /// </summary>
-/// <param name="ObjectIndex">Index of the run's first page object; the run spans <paramref name="ObjectCount"/> consecutive objects.</param>
+/// <param name="ObjectIndex">
+/// Index of the run's first object; the run spans <paramref name="ObjectCount"/> consecutive
+/// objects. The objects in form XObjects are numbered after the page's own, in the order the page
+/// draws them.
+/// </param>
 /// <param name="Text">The text, without trailing whitespace.</param>
 public sealed record PdfTextRun(
     int PageIndex,

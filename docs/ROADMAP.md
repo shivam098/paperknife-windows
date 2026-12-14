@@ -52,6 +52,10 @@ Milestones are ordered by value to users and by risk. Each milestone ends with a
   saved from Chrome, which sits in a font of its own), paragraphs, and reflowing inside the
   original area.
 - ✅ Delete a whole line. Still to do: add text boxes, images and signature images.
+- ✅ Edit text inside form XObjects (blocks of content a page draws as a whole, which some PDFs
+  put whole pages in): the block is moved onto the page first, checked to leave the page exactly
+  as it looked. Still to do: blocks with transparency groups, layers (optional content) or
+  accessibility tags, and encrypted files.
 - Annotations: highlight, underline, notes, ink and shapes.
 
 ## M3 — Toolbox

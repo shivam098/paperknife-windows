@@ -138,7 +138,10 @@ public sealed unsafe class PdfPage
         }
     }
 
-    /// <summary>All top-level text runs, in drawing order. Text nested in form XObjects is not included.</summary>
+    /// <summary>
+    /// All text runs: those the page draws itself, in drawing order, then those inside the form
+    /// XObjects it draws, in the order PDFium reads them.
+    /// </summary>
     public IReadOnlyList<PdfTextRun> GetTextRuns()
     {
         lock (PdfiumLibrary.Sync)
@@ -236,8 +239,34 @@ public sealed unsafe class PdfPage
         return obj != 0 && FPDFPageObj_GetType(obj) == FPDF_PAGEOBJ_TEXT ? obj : 0;
     }
 
-    /// <summary>The page's top-level text objects and the runs they form, valid until the page changes.</summary>
+    /// <summary>The page's text objects, including those inside form XObjects, and the runs they form, valid until the page changes.</summary>
     internal (IReadOnlyList<TextPiece> Pieces, IReadOnlyList<TextRunLayout> Runs) GetTextLayout() => TextLayout.Build(Handle, Index);
+
+    /// <summary>The types (<c>FPDF_PAGEOBJ_*</c>) of the objects the page draws itself, in drawing order.</summary>
+    internal IReadOnlyList<int> GetObjectTypes()
+    {
+        var handle = Handle;
+        var types = new int[FPDFPage_CountObjects(handle)];
+        for (var i = 0; i < types.Length; i++)
+        {
+            types[i] = FPDFPageObj_GetType(FPDFPage_GetObject(handle, i));
+        }
+
+        return types;
+    }
+
+    /// <summary>How many objects the form XObject at <paramref name="objectIndex"/> contains, or -1 when that isn't a form XObject.</summary>
+    internal int CountFormObjects(int objectIndex)
+    {
+        var handle = Handle;
+        if (objectIndex < 0 || objectIndex >= FPDFPage_CountObjects(handle))
+        {
+            return -1;
+        }
+
+        var obj = FPDFPage_GetObject(handle, objectIndex);
+        return obj != 0 && FPDFPageObj_GetType(obj) == FPDF_PAGEOBJ_FORM ? FPDFFormObj_CountObjects(obj) : -1;
+    }
 
     /// <summary>The run that contains the page object at <paramref name="objectIndex"/>, with the objects it is made of.</summary>
     internal TextRunLayout? GetRunLayout(int objectIndex) =>

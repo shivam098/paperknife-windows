@@ -12,12 +12,34 @@ internal enum TextGap
     LineBreak,
 }
 
-/// <summary>One top-level text object, as <see cref="TextLayout"/> sees it.</summary>
-internal sealed class TextPiece(int objectIndex, nint handle)
+/// <summary>
+/// One text object, as <see cref="TextLayout"/> sees it: one the page draws itself, or one inside a
+/// form XObject the page draws. The page's own objects keep their index among the page's objects;
+/// objects inside form XObjects are numbered after them, in the order PDFium reads them.
+/// </summary>
+internal sealed class TextPiece(int objectIndex, nint handle, int[]? path = null, nint container = 0, FsMatrix? toPage = null)
 {
     public int ObjectIndex { get; } = objectIndex;
 
     public nint Handle { get; } = handle;
+
+    /// <summary>
+    /// Where the object is: its index among the page's objects, then, for an object inside a form
+    /// XObject, its index among each form's objects on the way down.
+    /// </summary>
+    public int[] Path { get; } = path ?? [objectIndex];
+
+    /// <summary>Whether the page draws the object itself, rather than inside a form XObject.</summary>
+    public bool IsTopLevel => Path.Length == 1;
+
+    /// <summary>The form XObject the object is in, or 0 for the page's own objects. Only objects in the same one join a run.</summary>
+    public nint Container { get; } = container;
+
+    /// <summary>
+    /// For an object inside a form XObject, maps its position as PDFium reports it to page space:
+    /// PDFium leaves out the transformations the forms are drawn with.
+    /// </summary>
+    public FsMatrix? ToPage { get; } = toPage;
 
     /// <summary>
     /// The object's own characters in reading order, plus the spaces PDFium found between them
@@ -117,12 +139,13 @@ internal sealed class TextRunLayout(PdfTextRun run, IReadOnlyList<TextPiece> pie
 }
 
 /// <summary>
-/// Groups a page's top-level text objects into the runs PaperKnife edits. Many PDFs draw a line
-/// with one text object, but some draw every character as its own object (for example PDFs made
-/// from web pages with wkhtmltopdf), or every word. Consecutive objects join a run when they
-/// follow each other in reading order on the same baseline, close together, and look the same:
-/// same font, size, orientation, colors, render mode, clipping and marked content. Use only while
-/// holding <see cref="PdfiumLibrary.Sync"/>; the result is valid until the page changes.
+/// Groups the text objects of a page into the runs PaperKnife edits: the page's own, and those
+/// inside the form XObjects it draws. Many PDFs draw a line with one text object, but some draw
+/// every character as its own object (for example PDFs made from web pages with wkhtmltopdf), or
+/// every word. Consecutive objects join a run when they follow each other in reading order on the
+/// same baseline, close together, in the same form XObject (or both on the page), and look the
+/// same: same font, size, orientation, colors, render mode, clipping and marked content. Use only
+/// while holding <see cref="PdfiumLibrary.Sync"/>; the result is valid until the page changes.
 /// </summary>
 internal static unsafe class TextLayout
 {
@@ -146,6 +169,17 @@ internal static unsafe class TextLayout
                 var piece = new TextPiece(i, obj);
                 pieces.Add(piece);
                 byHandle[obj] = piece;
+            }
+        }
+
+        // Objects inside form XObjects are numbered after the page's own, so those keep their indexes.
+        var nextIndex = count;
+        for (var i = 0; i < count; i++)
+        {
+            var obj = FPDFPage_GetObject(page, i);
+            if (obj != 0 && FPDFPageObj_GetType(obj) == FPDF_PAGEOBJ_FORM)
+            {
+                AddFormPieces(obj, [i], GetMatrix(obj), pieces, byHandle, ref nextIndex);
             }
         }
 
@@ -189,7 +223,8 @@ internal static unsafe class TextLayout
 
                 // Spaces drawn as objects of their own sit between the words they separate.
                 var end = next;
-                while (end < pieces.Count && IsSpacer(pieces[end]) && pieces[end].ObjectIndex == pieces[end - 1].ObjectIndex + 1)
+                while (end < pieces.Count && IsSpacer(pieces[end]) && pieces[end].ObjectIndex == pieces[end - 1].ObjectIndex + 1
+                    && pieces[end].Container == pieces[end - 1].Container)
                 {
                     end++;
                 }
@@ -240,6 +275,73 @@ internal static unsafe class TextLayout
         return total;
     }
 
+    /// <summary><paramref name="first"/> followed by <paramref name="then"/>, as PDF composes transformations.</summary>
+    public static FsMatrix Multiply(FsMatrix first, FsMatrix then) => new()
+    {
+        A = (float)((first.A * (double)then.A) + (first.B * (double)then.C)),
+        B = (float)((first.A * (double)then.B) + (first.B * (double)then.D)),
+        C = (float)((first.C * (double)then.A) + (first.D * (double)then.C)),
+        D = (float)((first.C * (double)then.B) + (first.D * (double)then.D)),
+        E = (float)((first.E * (double)then.A) + (first.F * (double)then.C) + then.E),
+        F = (float)((first.E * (double)then.B) + (first.F * (double)then.D) + then.F),
+    };
+
+    /// <summary>
+    /// Adds the text objects inside a form XObject, and inside the forms it draws, numbering every
+    /// object in it from <paramref name="next"/> in the order PDFium reads them.
+    /// </summary>
+    /// <param name="path">The form's own path: its index among the page's objects, then among each form's on the way down.</param>
+    /// <param name="toPage">Maps positions PDFium reports for the form's objects to page space.</param>
+    private static void AddFormPieces(nint form, int[] path, FsMatrix toPage, List<TextPiece> pieces, Dictionary<nint, TextPiece> byHandle, ref int next)
+    {
+        var count = FPDFFormObj_CountObjects(form);
+        for (var i = 0; i < count; i++)
+        {
+            var obj = FPDFFormObj_GetObject(form, (uint)i);
+            var index = next++;
+            if (obj == 0)
+            {
+                continue;
+            }
+
+            int[] objectPath = [.. path, i];
+            switch (FPDFPageObj_GetType(obj))
+            {
+                case FPDF_PAGEOBJ_TEXT:
+                    var piece = new TextPiece(index, obj, objectPath, form, toPage);
+                    pieces.Add(piece);
+                    byHandle[obj] = piece;
+                    break;
+                case FPDF_PAGEOBJ_FORM:
+                    // A form drawn inside a form: its objects are reported in the space it is drawn in.
+                    AddFormPieces(obj, objectPath, Multiply(GetMatrix(obj), toPage), pieces, byHandle, ref next);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The transformation PDFium reports for an object; for a form XObject, the one it is drawn with.</summary>
+    private static FsMatrix GetMatrix(nint obj)
+    {
+        FsMatrix matrix;
+        return FPDFPageObj_GetMatrix(obj, &matrix) != 0 ? matrix : new FsMatrix { A = 1, D = 1 };
+    }
+
+    /// <summary>The page-space box around a rectangle that <paramref name="m"/> maps to page space.</summary>
+    private static PdfRect Transform(PdfRect rect, FsMatrix m)
+    {
+        double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+        ReadOnlySpan<(float X, float Y)> corners = [(rect.Left, rect.Bottom), (rect.Left, rect.Top), (rect.Right, rect.Bottom), (rect.Right, rect.Top)];
+        foreach (var (x, y) in corners)
+        {
+            var pageX = (m.A * (double)x) + (m.C * (double)y) + m.E;
+            var pageY = (m.B * (double)x) + (m.D * (double)y) + m.F;
+            (minX, minY, maxX, maxY) = (Math.Min(minX, pageX), Math.Min(minY, pageY), Math.Max(maxX, pageX), Math.Max(maxY, pageY));
+        }
+
+        return new PdfRect((float)minX, (float)minY, (float)maxX, (float)maxY);
+    }
+
     private static void ReadCharacters(nint textPage, Dictionary<nint, TextPiece> pieces)
     {
         var texts = new Dictionary<TextPiece, StringBuilder>();
@@ -258,7 +360,7 @@ internal static unsafe class TextLayout
             var handle = FPDFText_GetTextObject(textPage, i);
             if (handle == 0 || !pieces.TryGetValue(handle, out var piece))
             {
-                // Text inside a form XObject isn't editable; it separates the text around it.
+                // A character of no text object PaperKnife knows separates the text around it.
                 previous = null;
                 gap = TextGap.None;
                 continue;
@@ -339,7 +441,7 @@ internal static unsafe class TextLayout
         var handle = piece.Handle;
         FsMatrix matrix;
         piece.HasMatrix = FPDFPageObj_GetMatrix(handle, &matrix) != 0;
-        piece.Matrix = piece.HasMatrix ? matrix : default;
+        piece.Matrix = !piece.HasMatrix ? default : piece.ToPage is { } toPage ? Multiply(matrix, toPage) : matrix;
 
         float size = 0;
         FPDFTextObj_GetFontSize(handle, &size);
@@ -352,7 +454,8 @@ internal static unsafe class TextLayout
         float left, bottom, right, top;
         if (FPDFPageObj_GetBounds(handle, &left, &bottom, &right, &top) != 0)
         {
-            piece.Bounds = new PdfRect(left, bottom, right, top);
+            var bounds = new PdfRect(left, bottom, right, top);
+            piece.Bounds = piece.ToPage is { } map ? Transform(bounds, map) : bounds;
         }
 
         if (piece.HasCharacters && piece.Font != 0)
@@ -432,7 +535,7 @@ internal static unsafe class TextLayout
     private static bool TryJoin(TextPiece previous, TextPiece next, out string separator)
     {
         separator = string.Empty;
-        if (next.ObjectIndex != previous.ObjectIndex + 1 || !CanJoin(previous, next))
+        if (next.ObjectIndex != previous.ObjectIndex + 1 || next.Container != previous.Container || !CanJoin(previous, next))
         {
             return false;
         }
@@ -472,7 +575,7 @@ internal static unsafe class TextLayout
     private static bool TryJoinAcrossSpacers(TextPiece previous, IReadOnlyList<TextPiece> pieces, int first, int end)
     {
         var next = pieces[end];
-        if (next.ObjectIndex != pieces[end - 1].ObjectIndex + 1 || !CanJoin(previous, next))
+        if (next.ObjectIndex != pieces[end - 1].ObjectIndex + 1 || next.Container != previous.Container || !CanJoin(previous, next))
         {
             return false;
         }

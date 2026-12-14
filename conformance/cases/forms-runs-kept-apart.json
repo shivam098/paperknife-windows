@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "id": "forms-runs-kept-apart",
+  "title": "A word in one form XObject and a word in the next, on one line a space apart, read as two runs, not one.",
+  "guards": "One edit can't change text in two places, so a run must not join the text of two forms (v0.6.0).",
+  "document": "documents/55bb24cd21f6.pdf",
+  "initial": {
+    "pageCount": 1,
+    "modified": false,
+    "canUndo": false,
+    "canRedo": false,
+    "pages": [
+      {
+        "width": 612,
+        "height": 792,
+        "runs": [
+          {
+            "text": "Hello",
+            "object": 2,
+            "objects": 1,
+            "font": "Helvetica",
+            "size": 12,
+            "embedded": false,
+            "subset": false,
+            "invisible": false,
+            "bounds": [72.96, 699.87, 98.89, 708.59]
+          },
+          {
+            "text": "World",
+            "object": 3,
+            "objects": 1,
+            "font": "Helvetica",
+            "size": 12,
+            "embedded": false,
+            "subset": false,
+            "invisible": false,
+            "bounds": [102.82, 699.87, 133.14, 708.59]
+          }
+        ],
+        "blockers": [],
+        "content": "1504aef108745b40f1a704d0264967ccd62ab0cbf6816ac38511d7d05abe6aac",
+        "fonts": [
+          {
+            "name": "F1",
+            "subtype": "Type1",
+            "baseFont": "Helvetica",
+            "firstChar": null,
+            "lastChar": null,
+            "widths": null,
+            "encoding": "WinAnsiEncoding",
+            "toUnicode": false,
+            "flags": null,
+            "fontFile": null,
+            "programLength": null
+          },
+          {
+            "name": "F2",
+            "subtype": "Type1",
+            "baseFont": "Courier",
+            "firstChar": null,
+            "lastChar": null,
+            "widths": null,
+            "encoding": "WinAnsiEncoding",
+            "toUnicode": false,
+            "flags": null,
+            "fontFile": null,
+            "programLength": null
+          }
+        ]
+      }
+    ]
+  },
+  "steps": []
+}

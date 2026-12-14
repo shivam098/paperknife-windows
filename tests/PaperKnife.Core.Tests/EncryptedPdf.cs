@@ -16,7 +16,8 @@ internal static class EncryptedPdf
 
     private static readonly byte[] FileId = Convert.FromHexString("5061706572B46E69666554657374AA01");
 
-    public static PdfSnapshot SinglePage(string content, int permissions, int revision)
+    /// <param name="form">The content of a form XObject the page can draw as /Fm1, if any.</param>
+    public static PdfSnapshot SinglePage(string content, int permissions, int revision, string? form = null)
     {
         var keyLength = revision >= 3 ? 16 : 5;
         var owner = OwnerValue("owner", revision, keyLength);
@@ -36,26 +37,39 @@ internal static class EncryptedPdf
             Write($"{number} 0 obj\n{body}\nendobj\n");
         }
 
+        void WriteStream(int number, string dict, byte[] data)
+        {
+            offsets.Add(pdf.Position);
+            Write($"{number} 0 obj\n<< {dict}/Length {data.Length} >>\nstream\n");
+            pdf.Write(data);
+            Write("\nendstream\nendobj\n");
+        }
+
         Write("%PDF-1.7\n%\u00E2\u00E3\u00CF\u00D3\n");
         WriteObject(1, "<< /Type /Catalog /Pages 2 0 R >>");
         WriteObject(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-        WriteObject(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>");
-        offsets.Add(pdf.Position);
-        Write($"4 0 obj\n<< /Length {stream.Length} >>\nstream\n");
-        pdf.Write(stream);
-        Write("\nendstream\nendobj\n");
+        var forms = form is null ? string.Empty : " /XObject << /Fm1 7 0 R >>";
+        WriteObject(3, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >>{forms} >> >>");
+        WriteStream(4, string.Empty, stream);
         WriteObject(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
         WriteObject(6, encrypt);
+        if (form is not null)
+        {
+            WriteStream(
+                7,
+                "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> ",
+                Rc4(ObjectKey(key, objectNumber: 7), Encoding.Latin1.GetBytes(form)));
+        }
 
         var xref = pdf.Position;
-        Write("xref\n0 7\n0000000000 65535 f \n");
+        Write($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
         foreach (var offset in offsets)
         {
             Write($"{offset:D10} 00000 n \n");
         }
 
         var id = Convert.ToHexString(FileId);
-        Write($"trailer\n<< /Size 7 /Root 1 0 R /Encrypt 6 0 R /ID [<{id}> <{id}>] >>\nstartxref\n{xref}\n%%EOF\n");
+        Write($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R /Encrypt 6 0 R /ID [<{id}> <{id}>] >>\nstartxref\n{xref}\n%%EOF\n");
         return PdfSnapshot.FromBytes(pdf.ToArray());
     }
 

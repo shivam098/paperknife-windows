@@ -89,9 +89,12 @@ For each page:
 | `content` | The SHA-256 (lowercase hex) of the page's decoded content as PaperKnife's own reader gives it: every content stream of the page decoded and followed by one space, in order. Null when PaperKnife's reader doesn't read the file (for example because it is encrypted) or the page (for example because another page draws the same stream). |
 | `fonts` | The page's fonts, sorted by resource name (ordinal), or null when PaperKnife's reader doesn't read the file. |
 
-A run has `text`, `object` (the index of its first page object), `objects` (how many it spans),
+A run has `text`, `object` (the index of its first object), `objects` (how many it spans),
 `font` (the name PDFium reports), `size`, `embedded`, `subset`, `invisible` and `bounds` (left,
-bottom, right, top in points).
+bottom, right, top in points). The page's own objects are numbered first, from 0 in page order.
+The objects in the form XObjects the page draws are numbered on from there: form by form, in page
+order, each form's objects in the order PDFium reads them, every object counted, and a form in a
+form followed by its own objects.
 
 A font has `name` (its resource name), `subtype`, `baseFont`, `firstChar`, `lastChar`, `widths`,
 `encoding`, `toUnicode` (whether it has a ToUnicode map), `flags` (of its descriptor),
