@@ -209,10 +209,18 @@ public sealed partial class MainWindow : Window
         }
 
         var selected = _selected;
+        PdfTextRun? reselected = null;
         SetBusy(true, undo ? "Undoing…" : "Redoing…");
         try
         {
             await Task.Run(() => undo ? session.Undo() : session.Redo());
+            RefreshState();
+            _pageIndex = Math.Min(_pageIndex, _state.PageCount - 1);
+            var page = _pageIndex;
+
+            // Object indexes can change across the history, so keep the selection by where the text
+            // stands. Editing stays off until it's found: until then the selection's index may name other text.
+            reselected = selected is { } run ? await Task.Run(() => session.FindTextRun(page, run)) : null;
         }
         finally
         {
@@ -220,12 +228,7 @@ public sealed partial class MainWindow : Window
             SetBusy(false);
         }
 
-        _pageIndex = Math.Min(_pageIndex, _state.PageCount - 1);
         RebuildPageList();
-        var page = _pageIndex;
-
-        // Object indexes can change across the history, so keep the selection by where the text stands.
-        var reselected = selected is { } run ? await Task.Run(() => session.FindTextRun(page, run)) : null;
         Select(reselected);
         Banner.IsOpen = false;
         await RenderPageAsync();
