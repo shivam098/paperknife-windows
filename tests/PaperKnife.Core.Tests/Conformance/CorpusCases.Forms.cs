@@ -72,6 +72,13 @@ internal static partial class CorpusCases
             [Replace("Hello World", "Hello PaperKnife", contentEditing: false), Undo()]),
 
         new(
+            "forms-edit-undo-redo-renumbers",
+            "Editing the second line of forms-edit-printed-page, then undo and redo: the line's first object is 2 inside the form and 1 on the page, so object indexes don't identify it across the history.",
+            "Apps kept the selection across undo and redo by object index, which after undoing an edit of text in a form named another line, so the next edit would have changed it (found in review before v0.6.0). They keep it by position (FindTextRun).",
+            () => FormPdf.SinglePage(FormPdf.PrintedPage, FormPdf.PrintedForm),
+            [Replace("This line must not move", "This line moved"), Undo(), Redo()]),
+
+        new(
             "forms-page-text-leaves-forms-alone",
             "Editing the page's own text on a page that also draws a form XObject leaves the form as it is.",
             "Edits of the page's own text must not take its form XObjects apart (v0.6.0).",

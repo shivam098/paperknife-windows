@@ -170,6 +170,22 @@ public sealed class FormTextTests
     }
 
     [Fact]
+    public void FindTextRun_AcrossUndoAndRedoOfAnEditInAForm_FindsTheEditedLine()
+    {
+        using var session = DocumentSession.FromSnapshot(FormPdf.SinglePage(FormPdf.PrintedPage, FormPdf.PrintedForm));
+        var edited = session.ReplaceText(0, Find(session, "This line must not move").ObjectIndex, "This line moved").TextRun!;
+
+        // Moving the form onto the page numbered its objects anew: the edited line's index now names another line.
+        Assert.True(session.Undo());
+        Assert.NotEqual("This line must not move", session.GetTextRun(0, edited.ObjectIndex)?.Text);
+        var original = session.FindTextRun(0, edited);
+        Assert.Equal("This line must not move", original?.Text);
+
+        Assert.True(session.Redo());
+        Assert.Equal("This line moved", session.FindTextRun(0, original!)?.Text);
+    }
+
+    [Fact]
     public void ReplaceText_OnThePagesOwnText_LeavesItsFormXObjectsAlone()
     {
         using var session = DocumentSession.FromSnapshot(FormPdf.SinglePage(PageTextThenForm, FormPdf.PrintedForm));

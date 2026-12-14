@@ -160,6 +160,47 @@ public sealed class DocumentSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// The text run that stands where <paramref name="previous"/>, a run of this page read before an
+    /// undo or redo, stood: the run with its first object if that still covers most of the same
+    /// area, or else the run that covers most of it. Use this rather than the object index to keep
+    /// a selection across the history: undoing an edit of text in a form XObject numbers the form's
+    /// objects anew, and undoing a deletion moves the objects after it along. Null when no run
+    /// covers at least half of the smaller of the two areas, so a selection is dropped rather than
+    /// moved to other text.
+    /// </summary>
+    public PdfTextRun? FindTextRun(int pageIndex, PdfTextRun previous)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        lock (PdfiumLibrary.Sync)
+        {
+            ThrowIfDisposed();
+            if (!IsValidPage(pageIndex) || previous.PageIndex != pageIndex)
+            {
+                return null;
+            }
+
+            var page = _document.GetPage(pageIndex);
+            if (page.TryGetTextRun(previous.ObjectIndex) is { } same && SharedArea(same.Bounds, previous.Bounds) >= 0.5)
+            {
+                return same;
+            }
+
+            PdfTextRun? best = null;
+            var bestShare = 0.5;
+            foreach (var run in page.GetTextRuns())
+            {
+                var share = SharedArea(run.Bounds, previous.Bounds);
+                if (share > bestShare || (best is null && share == bestShare))
+                {
+                    (best, bestShare) = (run, share);
+                }
+            }
+
+            return best;
+        }
+    }
+
     public PdfTextRun? HitTestText(int pageIndex, int pixelWidth, int pixelHeight, int x, int y)
     {
         lock (PdfiumLibrary.Sync)
@@ -1046,6 +1087,14 @@ public sealed class DocumentSession : IDisposable
             && Math.Abs(kept.Matrix.E - m.E) <= 0.01 && Math.Abs(kept.Matrix.F - m.F) <= 0.01
             && Math.Abs(kept.Matrix.A - m.A) <= tolerance && Math.Abs(kept.Matrix.B - m.B) <= tolerance
             && Math.Abs(kept.Matrix.C - m.C) <= tolerance && Math.Abs(kept.Matrix.D - m.D) <= tolerance;
+    }
+
+    /// <summary>The share of the smaller of two rectangles that they have in common, from 0 to 1.</summary>
+    private static double SharedArea(PdfRect a, PdfRect b)
+    {
+        var common = new PdfRect(Math.Max(a.Left, b.Left), Math.Max(a.Bottom, b.Bottom), Math.Min(a.Right, b.Right), Math.Min(a.Top, b.Top)).Area;
+        var smaller = Math.Min(a.Area, b.Area);
+        return smaller > 0 ? Math.Min(1, common / smaller) : a == b ? 1 : 0;
     }
 
     /// <summary>

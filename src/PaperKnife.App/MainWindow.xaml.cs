@@ -208,7 +208,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var selectedObject = _selected?.ObjectIndex;
+        var selected = _selected;
         SetBusy(true, undo ? "Undoing…" : "Redoing…");
         try
         {
@@ -223,7 +223,9 @@ public sealed partial class MainWindow : Window
         _pageIndex = Math.Min(_pageIndex, _state.PageCount - 1);
         RebuildPageList();
         var page = _pageIndex;
-        var reselected = selectedObject is { } index ? await Task.Run(() => session.GetTextRun(page, index)) : null;
+
+        // Object indexes can change across the history, so keep the selection by where the text stands.
+        var reselected = selected is { } run ? await Task.Run(() => session.FindTextRun(page, run)) : null;
         Select(reselected);
         Banner.IsOpen = false;
         await RenderPageAsync();

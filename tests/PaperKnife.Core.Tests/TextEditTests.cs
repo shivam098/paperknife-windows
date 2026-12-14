@@ -251,6 +251,20 @@ public sealed class TextEditTests
     }
 
     [Fact]
+    public void FindTextRun_AfterUndoingADeletion_FindsTheSameLine()
+    {
+        using var session = OpenRaw(RawPdf.BaseContent);
+        var deleted = Find(session, "Hello World");
+        session.ReplaceText(0, deleted.ObjectIndex, string.Empty);
+        var other = Find(session, "This line must not move");
+
+        // Nothing stands where the deleted line stood; after undo, the other line's index names the deleted one.
+        Assert.Null(session.FindTextRun(0, deleted));
+        Assert.True(session.Undo());
+        Assert.Equal("This line must not move", session.FindTextRun(0, other)?.Text);
+    }
+
+    [Fact]
     public void ReplaceText_WithSameText_ReportsNoChange()
     {
         using var session = OpenRaw(RawPdf.BaseContent);

@@ -465,6 +465,11 @@ Saving keeps a protected document's encryption and restrictions.
   visible text wins over invisible OCR text, then the smallest run, then the topmost.
 - A text run is a line or table cell drawn by one or more text objects, of the page itself or of
   one form XObject it draws; see [Text runs](#text-runs).
+- After undo or redo, the selection is kept by position (`DocumentSession.FindTextRun`): the run
+  with the selected run's first object if it still covers most of the same area, or else the run
+  that covers most of it, or none. Object indexes don't identify text across the history: moving
+  a form's content onto the page numbers its objects anew, and deleting text moves the objects
+  after it along.
 
 ## Security
 
