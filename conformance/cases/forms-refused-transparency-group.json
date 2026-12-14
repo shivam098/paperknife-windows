@@ -3,7 +3,7 @@
   "id": "forms-refused-transparency-group",
   "title": "Editing text in a form XObject with a transparency group, which is drawn as a whole, is refused, and the document is left as it was.",
   "guards": "Moving such a form's content onto the page would change the page; PaperKnife must refuse to edit its text (v0.6.0).",
-  "document": "documents/7f8f9c187b1e.pdf",
+  "document": "documents/15ae8811bed8.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -141,7 +141,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

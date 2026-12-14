@@ -3,7 +3,7 @@
   "id": "forms-page-text-leaves-forms-alone",
   "title": "Editing the page's own text on a page that also draws a form XObject leaves the form as it is.",
   "guards": "Edits of the page's own text must not take its form XObjects apart (v0.6.0).",
-  "document": "documents/7efc3e71fe21.pdf",
+  "document": "documents/2bdcd5b526ef.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -67,7 +67,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -173,7 +173,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

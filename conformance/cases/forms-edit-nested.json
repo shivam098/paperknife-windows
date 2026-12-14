@@ -3,7 +3,7 @@
   "id": "forms-edit-nested",
   "title": "Editing text in a form XObject inside another, each moved and scaled, applies, with both forms' content moved onto the page.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0). Forms inside forms must be moved onto the page one at a time, keeping where they draw.",
-  "document": "documents/e05fe06dbfef.pdf",
+  "document": "documents/4fb6a4b69812.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -45,7 +45,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -129,7 +129,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

@@ -12,7 +12,9 @@ internal sealed record FormXObject(string Content, string Entries = "", string? 
 /// <summary>
 /// Hand-written PDFs (Latin-1) that draw text in form XObjects, as PDFs printed to a new PDF do:
 /// some programs put each whole page in one. Pages name the forms /Fm1, /Fm2 and so on, in the
-/// order given, and have the fonts /F1, Helvetica, and /F2, Courier.
+/// order given, and have the fonts /F1, Helvetica, and /F2, Helvetica-Bold. Fonts that aren't
+/// embedded are drawn with whatever font each system substitutes; Helvetica's substitutes are close
+/// enough everywhere for the conformance corpus, while Android draws Courier with taller letters.
 /// </summary>
 internal static class FormPdf
 {
@@ -35,7 +37,7 @@ internal static class FormPdf
             "<< /Type /Catalog /Pages 2 0 R >>",
             string.Empty,
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
         };
 
         string Forms(int first) => string.Join(' ', Enumerable.Range(first, forms.Count - first).Select(i => $"/Fm{i + 1} {FirstForm + i} 0 R"));

@@ -3,7 +3,7 @@
   "id": "forms-edit-printed-page",
   "title": "Editing a line of a page that PDFium put in a form XObject applies, with the form's content moved onto the page first, appended to the file; undo restores the file and redo the edit.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0). The form's content must be drawn as before, clipped to its bounding box, and the edit undone in one step.",
-  "document": "documents/836f38d101c7.pdf",
+  "document": "documents/337f1d2e95bb.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -151,7 +151,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,
@@ -227,7 +227,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,
@@ -303,7 +303,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

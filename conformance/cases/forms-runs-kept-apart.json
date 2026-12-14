@@ -3,7 +3,7 @@
   "id": "forms-runs-kept-apart",
   "title": "A word in one form XObject and a word in the next, on one line a space apart, read as two runs, not one.",
   "guards": "One edit can't change text in two places, so a run must not join the text of two forms (v0.6.0).",
-  "document": "documents/55bb24cd21f6.pdf",
+  "document": "documents/99a854290b41.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,

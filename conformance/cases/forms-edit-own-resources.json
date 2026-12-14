@@ -1,9 +1,9 @@
 {
   "format": 1,
   "id": "forms-edit-own-resources",
-  "title": "Editing text in a form XObject whose font /F1 is Courier, on a page whose /F1 is Helvetica, keeps each text in its own font: the form's is renamed /F1_1.",
+  "title": "Editing text in a form XObject whose font /F1 is Helvetica-Bold, on a page whose /F1 is Helvetica, keeps each text in its own font: the form's is renamed /F1_1.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0). The form's resources must join the page's under new names where the page uses the same names for others.",
-  "document": "documents/66e344734008.pdf",
+  "document": "documents/a98614afcbc2.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -29,12 +29,12 @@
             "text": "Hello World",
             "object": 2,
             "objects": 1,
-            "font": "Courier",
+            "font": "Helvetica-Bold",
             "size": 24,
             "embedded": false,
             "subset": false,
             "invisible": false,
-            "bounds": [73.25, 699.64, 229.99, 714.71]
+            "bounds": [73.75, 699.74, 203.81, 717.18]
           }
         ],
         "blockers": [],
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -89,12 +89,12 @@
             "text": "Hello PaperKnife",
             "object": 1,
             "objects": 1,
-            "font": "Courier",
+            "font": "Helvetica-Bold",
             "size": 24,
             "embedded": false,
             "subset": false,
             "invisible": false,
-            "bounds": [73.25, 695.51, 300.55, 715.19]
+            "bounds": [73.75, 695.3, 263.16, 717.47]
           }
         },
         "state": {
@@ -124,12 +124,12 @@
                   "text": "Hello PaperKnife",
                   "object": 1,
                   "objects": 1,
-                  "font": "Courier",
+                  "font": "Helvetica-Bold",
                   "size": 24,
                   "embedded": false,
                   "subset": false,
                   "invisible": false,
-                  "bounds": [73.25, 695.51, 300.55, 715.19]
+                  "bounds": [73.75, 695.3, 263.16, 717.47]
                 }
               ],
               "blockers": [],
@@ -151,7 +151,7 @@
                 {
                   "name": "F1_1",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,
@@ -164,7 +164,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

@@ -3,7 +3,7 @@
   "id": "forms-edit-pdfium-rewrite",
   "title": "The edit of forms-edit-printed-page through PDFium's page rewrite applies, and undo restores the file.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0). Moving a form's content onto the page must work for both ways of editing.",
-  "document": "documents/cf6c32b9df1a.pdf",
+  "document": "documents/a618915defc3.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -214,7 +214,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

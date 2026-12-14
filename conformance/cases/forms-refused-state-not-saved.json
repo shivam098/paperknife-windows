@@ -3,7 +3,7 @@
   "id": "forms-refused-state-not-saved",
   "title": "Editing text in a form XObject with content that restores a graphics state it didn't save, which on the page would restore one of the page's, is refused, and the document is left as it was.",
   "guards": "Moving such a form's content onto the page would change the page; PaperKnife must refuse to edit its text (v0.6.0).",
-  "document": "documents/30a1677d020a.pdf",
+  "document": "documents/b024c4ace15f.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -141,7 +141,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

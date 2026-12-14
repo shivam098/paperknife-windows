@@ -42,7 +42,7 @@ public sealed class FormTextTests
         new("BT /F1 12 Tf 36 300 Td (Hello World) Tj ET\n", "/Matrix [2 0 0 2 0 0]"),
     ];
 
-    /// <summary>A form whose /F1 is Courier, while the page's /F1 is Helvetica.</summary>
+    /// <summary>A form whose /F1 is Helvetica-Bold, while the page's /F1 is Helvetica.</summary>
     internal static readonly FormXObject FormWithItsOwnF1 = new("BT /F1 24 Tf 72 700 Td (Hello World) Tj ET\n", Resources: "<< /Font << /F1 4 0 R >> >>");
 
     /// <summary>
@@ -137,7 +137,7 @@ public sealed class FormTextTests
         var result = session.ReplaceText(0, Find(session, "Hello World").ObjectIndex, "Hello PaperKnife");
 
         Assert.Equal(EditStatus.Applied, result.Status);
-        Assert.Equal("Courier", result.TextRun?.FontName);
+        Assert.Equal("Helvetica-Bold", result.TextRun?.FontName);
         Assert.Equal("Helvetica", Find(session, "Page text").FontName);
     }
 

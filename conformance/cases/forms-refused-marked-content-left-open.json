@@ -3,7 +3,7 @@
   "id": "forms-refused-marked-content-left-open",
   "title": "Editing text in a form XObject with content that leaves marked content open, which on the page would take in the page's content after it, is refused, and the document is left as it was.",
   "guards": "Moving such a form's content onto the page would change the page; PaperKnife must refuse to edit its text (v0.6.0).",
-  "document": "documents/e0cd6b12236f.pdf",
+  "document": "documents/0bd0f15495d4.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -141,7 +141,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

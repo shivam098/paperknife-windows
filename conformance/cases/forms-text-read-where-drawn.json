@@ -3,7 +3,7 @@
   "id": "forms-text-read-where-drawn",
   "title": "Text in a form XObject that the page draws moved and at half size reads as one run where it appears: 12 points at (146, 415), as in forms-text-drawn-on-the-page.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0).",
-  "document": "documents/77eb8db5d046.pdf",
+  "document": "documents/c8d132383db7.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -45,7 +45,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,

@@ -3,7 +3,7 @@
   "id": "forms-edit-states-left-saved",
   "title": "Editing text in a form XObject that leaves two graphics states saved, with its scaling and color, applies, and the line the page draws after the form stays as it was.",
   "guards": "PaperKnife read only the text a page draws itself, so text in form XObjects, such as whole pages of PDFs printed to a new PDF by PDFium, couldn't be selected or edited (v0.6.0). A form's content must end where the form ended, with every graphics state it left saved restored, as PDFium does.",
-  "document": "documents/7dfc63f5f6dc.pdf",
+  "document": "documents/7deeb6fe11ae.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -151,7 +151,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,

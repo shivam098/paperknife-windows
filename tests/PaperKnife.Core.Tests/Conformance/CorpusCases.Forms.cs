@@ -52,7 +52,7 @@ internal static partial class CorpusCases
 
         new(
             "forms-edit-own-resources",
-            "Editing text in a form XObject whose font /F1 is Courier, on a page whose /F1 is Helvetica, keeps each text in its own font: the form's is renamed /F1_1.",
+            "Editing text in a form XObject whose font /F1 is Helvetica-Bold, on a page whose /F1 is Helvetica, keeps each text in its own font: the form's is renamed /F1_1.",
             FormsGuard + " The form's resources must join the page's under new names where the page uses the same names for others.",
             () => FormPdf.SinglePage(FormTextTests.PageTextThenForm, FormTextTests.FormWithItsOwnF1),
             [Replace("Hello World", "Hello PaperKnife")]),

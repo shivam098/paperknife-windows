@@ -3,7 +3,7 @@
   "id": "forms-refused-optional-content",
   "title": "Editing text in a form XObject with optional content (a layer), which can be hidden, is refused, and the document is left as it was.",
   "guards": "Moving such a form's content onto the page would change the page; PaperKnife must refuse to edit its text (v0.6.0).",
-  "document": "documents/20adf7cfcf96.pdf",
+  "document": "documents/5b5d680beb48.pdf",
   "initial": {
     "pageCount": 1,
     "modified": false,
@@ -56,7 +56,7 @@
           {
             "name": "F2",
             "subtype": "Type1",
-            "baseFont": "Courier",
+            "baseFont": "Helvetica-Bold",
             "firstChar": null,
             "lastChar": null,
             "widths": null,
@@ -141,7 +141,7 @@
                 {
                   "name": "F2",
                   "subtype": "Type1",
-                  "baseFont": "Courier",
+                  "baseFont": "Helvetica-Bold",
                   "firstChar": null,
                   "lastChar": null,
                   "widths": null,
